@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Employee Attrition Predictor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            min-height: 100vh; 
+        }
+        .card { 
+            border: none; 
+            border-radius: 15px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1); 
+        }
+        .btn-primary { 
+            background: linear-gradient(45deg, #2196F3, #21CBF3); 
+            border: none; 
+        }
+        .result-card { 
+            transition: all 0.3s ease; 
+        }
+        .low-risk { 
+            background: linear-gradient(45deg, #4CAF50, #81C784); 
+            color: white; 
+        }
+        .high-risk { 
+            background: linear-gradient(45deg, #F44336, #EF5350); 
+            color: white; 
+        }
+        .chart-container { 
+            position: relative; 
+            height: 300px; 
+        }
+        .footer { 
+            text-align: center; 
+            color: #fff; 
+            margin-top: 50px; 
+            padding-bottom: 20px;
+        }
+        .chart-message {
+            text-align: center;
+            padding: 100px;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-transparent">
+        <div class="container">
+            <a class="navbar-brand" href="#"><i class="fas fa-chart-line"></i> Employee Attrition Predictor</a>
+        </div>
+    </nav>
+
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card mb-4">
+                    <div class="card-header bg-primary text-white">
+                        <h4 class="mb-0"><i class="fas fa-user-check"></i> Predict Attrition Risk</h4>
+                    </div>
+                    <div class="card-body">
+                        <form id="form">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="Num_Feature_0" class="form-label">Age</label>
+                                    <input type="number" class="form-control" id="Num_Feature_0" value="35" min="18" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="Num_Feature_1" class="form-label">Monthly Income ($)</label>
+                                    <input type="number" class="form-control" id="Num_Feature_1" value="5000" min="0" required>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="Gender" class="form-label">Gender</label>
+                                    <select class="form-select" id="Gender">
+                                        <option>Male</option>
+                                        <option>Female</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="OverTime" class="form-label">Overtime</label>
+                                    <select class="form-select" id="OverTime">
+                                        <option>No</option>
+                                        <option>Yes</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="MaritalStatus" class="form-label">Marital Status</label>
+                                    <select class="form-select" id="MaritalStatus">
+                                        <option>Married</option>
+                                        <option>Single</option>
+                                        <option>Divorced</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="Dept" class="form-label">Department</label>
+                                    <select class="form-select" id="Dept">
+                                        <option>R&D</option>
+                                        <option>Sales</option>
+                                        <option>HR</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-lg w-100">
+                                <i class="fas fa-brain"></i> Predict Attrition Risk
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card result-card" id="resultCard" style="display: none;">
+                    <div class="card-body text-center">
+                        <h5 id="resultText"></h5>
+                    </div>
+                </div>
+
+                <div class="card mt-4">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Prediction History</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="chart"></canvas>
+                            <div id="chartMessage" class="chart-message" style="display:none;">
+                                No prediction history yet. Make a prediction to see the graph.
+                            </div>
+                        </div>
+                        <button id="showTableBtn" class="btn btn-outline-primary mt-3 me-2">
+                            <i class="fas fa-table"></i> View Detailed Table
+                        </button>
+                        <button id="downloadBtn" class="btn btn-outline-success mt-3">
+                            <i class="fas fa-download"></i> Download Excel Logs
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>&copy; 2023 Employee Attrition Predictor. Built with Flask and Chart.js.</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // API Configuration - Must match Flask server
+        const API_URL = 'http://127.0.0.1:5000/predict';
+        const LOGS_URL = 'http://127.0.0.1:5000/logs';
+        const DOWNLOAD_URL = 'http://127.0.0.1:5000/download_logs';
+
+        const form = document.getElementById('form');
+        const resultCard = document.getElementById('resultCard');
+        const resultText = document.getElementById('resultText');
+        const chartElement = document.getElementById('chart');
+        const chartMessageElement = document.getElementById('chartMessage');
+
+        let myChart = null; // Global variable for the Chart.js instance
+
+        // --- 1. Prediction Handler ---
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                Num_Feature_0: parseFloat(document.getElementById('Num_Feature_0').value),
+                Num_Feature_1: parseFloat(document.getElementById('Num_Feature_1').value),
+                Gender: document.getElementById('Gender').value,
+                OverTime: document.getElementById('OverTime').value,
+                MaritalStatus: document.getElementById('MaritalStatus').value,
+                Dept: document.getElementById('Dept').value
+            };
+
+            resultCard.style.display = 'block';
+            resultCard.className = 'card result-card'; 
+            resultText.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Calculating...';
+
+            try {
+                const resp = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const json = await resp.json();
+                
+                if (!resp.ok) {
+                    const errorMessage = json.error || 'Server responded with an error status.';
+                    throw new Error(errorMessage);
+                }
+
+                const p = parseFloat(json.attrition_probability); 
+                
+                if (p >= 50) {
+                    resultCard.classList.add('high-risk');
+                    resultText.innerHTML = `<i class="fas fa-exclamation-triangle"></i> **High Risk** — ${p.toFixed(2)}%`;
+                } else {
+                    resultCard.classList.add('low-risk');
+                    resultText.innerHTML = `<i class="fas fa-check-circle"></i> **Low / Moderate Risk** — ${p.toFixed(2)}%`;
+                }
+
+                // Update chart after successful prediction
+                loadChart();
+
+            } catch (err) {
+                console.error("Prediction Error:", err);
+                resultCard.classList.add('high-risk'); 
+                resultText.innerHTML = `<i class="fas fa-times-circle"></i> **Connection Error**: ${err.message}. Check Flask server.`;
+            }
+        });
+
+        // --- 2. Chart Loader ---
+        async function loadChart() {
+            try {
+                const resp = await fetch(LOGS_URL);
+                const logs = await resp.json();
+
+                if (!resp.ok) throw new Error('Failed to load logs');
+
+                // Sort logs by timestamp for chronological display
+                logs.sort((a, b) => new Date(a.Timestamp) - new Date(b.Timestamp));
+
+                // Clear previous chart instance
+                if (myChart) myChart.destroy();
+                chartElement.style.display = 'block';
+                chartMessageElement.style.display = 'none';
+
+                if (logs.length === 0) {
+                    // No data: show message
+                    chartElement.style.display = 'none';
+                    chartMessageElement.style.display = 'block';
+                } else {
+                    // Has data: draw chart
+                    const labels = logs.map((log, index) => `Pred ${index + 1}`);
+                    const data = logs.map(log => log.Prediction_Probability);
+                    const ctx = chartElement.getContext('2d');
+                    
+                    myChart = new Chart(ctx, { 
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: 'Attrition Probability (%)',
+                                data: data,
+                                borderColor: 'rgba(33, 150, 243, 1)',
+                                backgroundColor: 'rgba(33, 150, 243, 0.1)',
+                                borderWidth: 2,
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    max: 100,
+                                    title: { display: true, text: 'Probability (%)' }
+                                },
+                                x: {
+                                    title: { display: true, text: 'Prediction Attempt' }
+                                }
+                            }
+                        }
+                    });
+                }
+            } catch (err) {
+                console.error('Error loading chart:', err);
+                if (myChart) myChart.destroy();
+                chartElement.style.display = 'none';
+                chartMessageElement.style.display = 'block';
+                chartMessageElement.textContent = 'Failed to load prediction history. Check server connection.';
+            }
+        }
+
+        // --- 3. Table View Handler ---
+        document.getElementById('showTableBtn').addEventListener('click', async () => {
+            try {
+                const resp = await fetch(LOGS_URL);
+                const logs = await resp.json();
+                if (!resp.ok) throw new Error('Failed to load logs');
+
+                let tableHTML = `
+                    <!DOCTYPE html>
+                    <html lang="en">
+                    <head>
+                        <meta charset="utf-8">
+                        <title>Prediction History Table</title>
+                        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+                        <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+                        <style>
+                            body { background: #f8f9fa; color: #333; }
+                            .container { background: white; border-radius: 15px; padding: 30px; margin-top: 50px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+                            .table thead th { background-color: #0d6efd; color: white; border: none; }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="container">
+                            <h2 class="text-center mb-4"><i class="fas fa-table"></i> Prediction History</h2>
+                            <div class="table-responsive">
+                                <table class="table table-striped table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Age</th>
+                                            <th>Income</th>
+                                            <th>Gender</th>
+                                            <th>Overtime</th>
+                                            <th>Marital Status</th>
+                                            <th>Dept</th>
+                                            <th>Probability (%)</th>
+                                            <th>Result</th>
+                                            <th>Timestamp</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>`;
+
+                logs.sort((a, b) => new Date(a.Timestamp) - new Date(b.Timestamp));
+
+                logs.forEach(log => {
+                    const income = log.Num_Feature_1 ? '$' + log.Num_Feature_1.toLocaleString() : 'N/A';
+                    const probability = log.Prediction_Probability ? parseFloat(log.Prediction_Probability).toFixed(2) : 'N/A';
+                    const timestamp = log.Timestamp ? new Date(log.Timestamp).toLocaleString() : 'N/A';
+
+                    tableHTML += '<tr>' +
+                        '<td>' + (log.Num_Feature_0 || 'N/A') + '</td>' +
+                        '<td>' + income + '</td>' +
+                        '<td>' + (log.Gender || 'N/A') + '</td>' +
+                        '<td>' + (log.OverTime || 'N/A') + '</td>' +
+                        '<td>' + (log.MaritalStatus || 'N/A') + '</td>' +
+                        '<td>' + (log.Dept || 'N/A') + '</td>' +
+                        '<td>' + probability + '%</td>' +
+                        '<td>' + (log.Prediction_Result || 'N/A') + '</td>' +
+                        '<td>' + timestamp + '</td>' +
+                        '</tr>';
+                });
+
+                tableHTML += `      </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </body>
+                    </html>`;
+
+                const newWindow = window.open('', '_blank');
+                newWindow.document.write(tableHTML);
+                newWindow.document.close();
+
+            } catch (err) {
+                alert('Failed to load data table. Ensure your Flask server is running and the /logs endpoint is accessible.');
+            }
+        });ṇ
+
+        // --- 4. Download Handler ---
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+            window.open(DOWNLOAD_URL, '_blank');
+        });
+
+        // Load chart on page load
+        window.addEventListener('load', loadChart);
+    </script>
+</body>
+</html>

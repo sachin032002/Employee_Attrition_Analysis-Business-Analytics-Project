@@ -1,0 +1,4 @@
+- Add /logs endpoint to app.py ✓
+- Update frontend/index.html with Chart.js and graphing functionality ✓
+- Restart Flask app ✓
+- Test /logs endpoint and graphs in browser ✓
